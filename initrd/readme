@@ -1,0 +1,177 @@
+﻿phOS � personal hobby x86_64 operating system
+============================================
+
+A 64-bit bare-metal OS built from scratch using NASM, C, C++20, and Clang.
+Runs on QEMU and real hardware. Features a graphical desktop, preemptive
+multitasking, ring-3 ELF64 user processes, a window manager, an in-memory
+RAMFS, an on-disk filesystem (phFS), and a custom bytecode VM (phVM).
+
+Resolution: 1280x720 @ 32bpp
+Emulator:   qemu-system-x86_64 -display sdl -m 256M -serial stdio
+
+
+================================================================================
+PROJECT STRUCTURE
+================================================================================
+
+  bootloader/       2-stage MBR bootloader (NASM)
+  kernel/
+    arch/x86_64/    CPU code (GDT, IDT, context switch, ring-3 entry)
+    boot/           Boot splash animation
+    cxxrt/          C++ runtime init (static constructors)
+    drivers/        Hardware drivers (keyboard, mouse, PIT, serial, VGA, ATA, RTC, RTL8139)
+    elf/            ELF64 static executable loader
+    fb/             VBE linear framebuffer + PNG decoder
+    fs/             phFS on-disk filesystem (ATA-backed)
+    include/        Shared kernel headers
+    initrd/         In-memory ramdisk parser
+    mm/             PMM bitmap, VMM page tables, kernel heap
+    png/            lodepng decoder
+    sched/          Preemptive round-robin scheduler (100 Hz)
+    syscall/        int 0x80 + Linux x86-64 syscall ABI compat
+    shell/          Interactive kernel debug shell
+    vfs/            Virtual filesystem (initrd + phFS backends)
+    wm/             C++ window manager (Desktop, Window compositor)
+    main.c          Boot init sequence
+    kprintf.c       Kernel logging (VGA + serial)
+    string.c        Freestanding string/mem functions
+  user/
+    libphos.h       Header-only syscall library (inline asm)
+    crt0.c          User-space C runtime (_start entry)
+    setjmp.asm      setjmp/longjmp implementation
+    browser.c       Primitive web browser (renders HTML-like pages)
+    paint.c         Drawing/paint application
+    hello.c         Demo ring-3 window application
+    phvm/           phVM bytecode VM + compiler
+    user.ld         Linker script for user programs (base 0x100000)
+  initrd/           Files embedded in ramdisk at build time
+  link.ld           Kernel linker script (base 0x100000)
+  build.ps1         PowerShell build orchestration
+  Makefile          Linux build system
+
+
+================================================================================
+BOOT SEQUENCE
+================================================================================
+
+1. BIOS loads MBR (stage1.asm) at 0x7C00
+2. Stage1 loads stage2 (16 sectors) to 0x7E00 via INT 13h
+3. Stage2:
+   - Queries E820 memory map via BIOS
+   - Loads kernel from disk LBA 17 to 0x100000
+   - Programs VBE 1280x720x32bpp via Bochs VBE I/O ports
+   - Builds 4-level page tables (identity maps 4 GB, 2 MB huge pages)
+   - Transitions: real mode -> protected mode -> long mode
+   - Calls _kernel_start(e820_count, e820_map)
+4. entry.asm: clears BSS, sets kernel stack, calls kernel_main()
+5. kernel_main() initializes subsystems in order:
+   - VGA, serial, framebuffer
+   - GDT, IDT, syscall gate, interrupts
+   - PMM (E820-based), heap, C++ constructors
+   - Window manager (Desktop + terminal)
+   - Drivers (keyboard, mouse, PIT, ATA, kmod)
+   - initrd, VFS, phFS (data disk)
+   - Scheduler (preemptive)
+   - Boot splash animation
+   - Launch WM task body
+   - Run kernel shell
+
+
+================================================================================
+GRAPHICAL DESKTOP
+================================================================================
+
+The C++ Desktop class provides:
+- Taskbar with window buttons at the bottom
+- App launcher (Terminal, Settings, Files, Tasks, Notepad + .elf apps)
+- Settings window with Catppuccin accent color picker
+- File manager with context menus (Open, Delete, New Folder)
+- Task manager with live CPU/RAM/Disk graphs
+- Notepad with File menu (New/Save/Load)
+- Software cursor
+- Window chrome: title bar, close/maximize buttons, drag, resize
+
+Color scheme: Catppuccin Mocha palette, user-selectable accent.
+
+
+================================================================================
+USER SPACE
+================================================================================
+
+Programs are ELF64 static executables loaded at 0x100000. The libphos.h
+header provides:
+- Syscall wrappers (write, exit, yield, waitpid, etc.)
+- Window management (wm_create/present/destroy/poll)
+- File I/O (fs_open/read/write/close)
+- Standard library (malloc/free, printf, string functions)
+- Pixel drawing helpers with 5x7 bitmap font
+
+
+================================================================================
+BUILDING
+================================================================================
+
+Windows (PowerShell):
+
+  .\build.ps1           # build only
+  .\build.ps1 run       # build + launch QEMU
+  .\build.ps1 debug     # build + launch QEMU with GDB stub
+  .\build.ps1 clean     # delete build/
+
+Requires: nasm, clang, ld.lld, llvm-objcopy, qemu-system-x86_64
+
+Linux:
+
+  make            # builds build/os.img
+  make run        # launches in QEMU
+
+Requires: nasm, x86_64-elf-gcc, qemu-system-x86_64
+
+
+================================================================================
+MEMORY MAP
+================================================================================
+
+Physical (identity-mapped in kernel):
+
+  0x000000 - 0x0003FF   IVT
+  0x007C00 - 0x007DFF   Stage1 MBR
+  0x007E00 - 0x00FDFF   Stage2 code
+  0x00A000 - 0x00CFFF   Page tables (PML4, PDPT, PD0)
+  0x001200 - 0x00120B   VBE info struct
+  0x100000 - ~0x180000  Kernel binary
+  0x200000+             PMM free pool
+
+Per-process virtual:
+
+  0x000000 - 0x3FFFFF   Kernel region (ring-0 only)
+  0x100000              User program entry point
+  0x200000+             User stack (64 KB below)
+  0x2000000             Window pixel buffer (4 MB window)
+
+
+================================================================================
+SYSCALLS
+================================================================================
+
+phOS ABI (int 0x80):
+
+  1   SYS_WRITE        write to serial
+  2   SYS_YIELD        yield CPU
+  10  SYS_WM_CREATE    create window
+  11  SYS_WM_PRESENT   mark buffer updated
+  12  SYS_WM_DESTROY   close window
+  13  SYS_WM_POLL      poll for events
+  20  SYS_OPEN         open file
+  21  SYS_READ         read file
+  22  SYS_WRITE_FD     write to file
+  23  SYS_CLOSE        close file
+  28  SYS_SBRK         extend heap
+  29  SYS_READDIR      list directory
+  31  SYS_MMAP         memory map
+  32  SYS_WAITPID      wait for child
+  60  SYS_EXIT         exit process
+
+Linux x86-64 SYSCALL ABI (for musl-linked ELFs):
+  read, write, open, close, fstat, lseek, mmap, mprotect, munmap,
+  brk, ioctl, getpid, exit, exit_group, getrandom, and more.

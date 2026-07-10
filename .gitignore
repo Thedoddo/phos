@@ -1,0 +1,33 @@
+# Build outputs
+build/
+*.bin
+*.elf
+*.img
+*.iso
+*.o
+*.pbc
+
+# Logs
+logs/
+serial.log
+
+# IDE
+.vscode/
+.cursor/
+.devin/
+.windsurf/
+
+# OS files
+desktop.ini
+Thumbs.db
+
+# Media assets (too large for git)
+media/
+
+# Toolchain (use package manager)
+toolchain/
+
+# Temp
+*.tmp
+*.ppm
+*.txt

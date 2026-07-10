@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>phOS UI Preview</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: #0d0d0d;
+    font-family: 'Segoe UI', sans-serif;
+    color: #cdd6f4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 40px 20px;
+    gap: 48px;
+  }
+
+  h1 { font-size: 13px; letter-spacing: 3px; text-transform: uppercase; color: #585b70; margin-bottom: -32px; }
+
+  /* ── Framebuffer container ── */
+  .screen {
+    width: 1024px;
+    height: 400px;
+    background: #1e1e2e;
+    border: 2px solid #313244;
+    border-radius: 6px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 24px 80px rgba(0,0,0,0.8);
+  }
+  .screen-label {
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #45475a;
+    margin-bottom: 10px;
+    text-align: center;
+  }
+
+  /* ── Taskbar / title bar ── */
+  .taskbar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 32px;
+    background: #181825;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    gap: 16px;
+    border-bottom: 1px solid #313244;
+  }
+  .taskbar-logo {
+    font-size: 12px;
+    font-weight: 700;
+    color: #cba6f7;
+    letter-spacing: 1px;
+  }
+  .taskbar-clock {
+    margin-left: auto;
+    font-size: 12px;
+    color: #6c7086;
+    font-variant-numeric: tabular-nums;
+  }
+  .taskbar-btn {
+    font-size: 11px;
+    background: #313244;
+    color: #cdd6f4;
+    padding: 3px 12px;
+    border-radius: 4px;
+    cursor: default;
+  }
+  .taskbar-btn.active { background: #45475a; }
+
+  /* ── Desktop ── */
+  .desktop {
+    position: absolute;
+    top: 32px; left: 0; right: 0; bottom: 0;
+  }
+
+  /* ── Window chrome ── */
+  .window {
+    position: absolute;
+    background: #1e1e2e;
+    border: 1px solid #45475a;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  }
+  .window-title {
+    height: 28px;
+    background: #313244;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 8px;
+    font-size: 12px;
+    color: #cdd6f4;
+    user-select: none;
+  }
+  .win-dot {
+    width: 10px; height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dot-red   { background: #f38ba8; }
+  .dot-yel   { background: #f9e2af; }
+  .dot-grn   { background: #a6e3a1; }
+  .window-body {
+    padding: 16px;
+  }
+
+  /* ── Zig UI elements ── */
+  .zig-card {
+    background: #181825;
+    border: 1px solid #89b4fa;
+    border-radius: 6px;
+    padding: 16px 20px;
+    margin-bottom: 12px;
+  }
+  .zig-title { font-size: 15px; font-weight: 600; color: #cdd6f4; margin-bottom: 4px; }
+  .zig-sub   { font-size: 12px; color: #6c7086; }
+  .zig-row   { display: flex; gap: 8px; margin-top: 14px; }
+  .zig-btn {
+    font-size: 12px;
+    padding: 6px 16px;
+    border-radius: 5px;
+    cursor: default;
+    border: 1px solid transparent;
+  }
+  .zig-btn-primary { background: #89b4fa; color: #1e1e2e; font-weight: 600; }
+  .zig-btn-ghost   { background: transparent; border-color: #45475a; color: #a6adc8; }
+
+  .zig-stat-row { display: flex; gap: 12px; margin-top: 12px; }
+  .zig-stat {
+    flex: 1;
+    background: #181825;
+    border: 1px solid #313244;
+    border-radius: 6px;
+    padding: 10px 14px;
+  }
+  .zig-stat-val { font-size: 20px; font-weight: 700; color: #cba6f7; }
+  .zig-stat-lbl { font-size: 11px; color: #585b70; margin-top: 2px; }
+
+  .zig-progress-wrap { margin-top: 12px; }
+  .zig-progress-lbl  { font-size: 11px; color: #6c7086; margin-bottom: 4px; display:flex; justify-content:space-between; }
+  .zig-progress-bar  { height: 6px; background: #313244; border-radius: 3px; overflow:hidden; }
+  .zig-progress-fill { height: 100%; background: linear-gradient(90deg, #89b4fa, #cba6f7); border-radius: 3px; }
+
+  /* ── Terminal / Lua side panel ── */
+  .lua-panel {
+    background: #11111b;
+    border: 1px solid #313244;
+    border-radius: 6px;
+    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    font-size: 12px;
+    padding: 12px 14px;
+    line-height: 1.6;
+    flex: 1;
+  }
+
+  /* ── Lua UI ── */
+  .lua-desktop { position:absolute; top:32px; left:0; right:0; bottom:0; }
+
+  .lua-win {
+    position:absolute;
+    background: #1e1e2e;
+    border: 1px solid #45475a;
+    border-radius: 8px;
+    overflow: hidden;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+  }
+
+  .lua-wintitle {
+    height: 28px;
+    background: #181825;
+    border-bottom: 1px solid #313244;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 8px;
+    font-size: 12px;
+    color: #cdd6f4;
+  }
+
+  .lua-body { padding: 14px 16px; }
+
+  .lua-label-h1 { font-size: 18px; font-weight: 700; color: #cba6f7; margin-bottom: 4px; }
+  .lua-label-p  { font-size: 12px; color: #6c7086; margin-bottom: 14px; }
+
+  .lua-input-row { display:flex; gap:8px; margin-bottom:10px; align-items:center; }
+  .lua-input-lbl { font-size:12px; color:#a6adc8; width:60px; flex-shrink:0; }
+  .lua-input {
+    flex:1;
+    background: #181825;
+    border: 1px solid #45475a;
+    border-radius: 4px;
+    color: #cdd6f4;
+    font-size: 12px;
+    padding: 5px 10px;
+    outline: none;
+  }
+  .lua-input:focus { border-color: #89b4fa; }
+
+  .lua-checkbox-row { display:flex; align-items:center; gap:8px; margin-bottom:14px; font-size:12px; color:#a6adc8; }
+  .lua-checkbox {
+    width:14px; height:14px;
+    background: #a6e3a1;
+    border-radius: 3px;
+    display:flex; align-items:center; justify-content:center;
+    font-size: 10px; color: #1e1e2e; font-weight:700;
+  }
+
+  .lua-btn-row { display:flex; gap:8px; }
+  .lua-btn {
+    font-size: 12px;
+    padding: 7px 20px;
+    border-radius: 5px;
+    cursor: default;
+    border: 1px solid transparent;
+  }
+  .lua-btn-ok     { background: #a6e3a1; color: #1e1e2e; font-weight:600; }
+  .lua-btn-cancel { background: transparent; border-color: #45475a; color:#a6adc8; }
+
+  /* ── Second Lua window: file browser ── */
+  .lua-list { list-style:none; margin-top:4px; }
+  .lua-list li {
+    font-size:12px;
+    padding: 5px 8px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: #cdd6f4;
+    cursor: default;
+  }
+  .lua-list li:hover { background: #313244; }
+  .lua-list li.selected { background: #313244; }
+  .lua-list .icon { font-size: 13px; }
+  .lua-list .size { margin-left:auto; font-size:11px; color:#585b70; font-variant-numeric:tabular-nums; }
+
+  /* ── Notification toast ── */
+  .toast {
+    position: absolute;
+    bottom: 16px; right: 16px;
+    background: #313244;
+    border: 1px solid #45475a;
+    border-left: 3px solid #a6e3a1;
+    border-radius: 6px;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: #cdd6f4;
+    width: 220px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+  }
+  .toast-title { font-weight:600; margin-bottom:2px; }
+  .toast-body  { font-size:11px; color:#6c7086; }
+
+  /* ── Cursor ── */
+  .cursor {
+    position:absolute;
+    width:10px; height:10px;
+    background: white;
+    clip-path: polygon(0 0, 0 100%, 30% 70%, 50% 100%, 65% 94%, 44% 68%, 80% 68%);
+    pointer-events:none;
+    filter: drop-shadow(1px 1px 1px rgba(0,0,0,0.7));
+    z-index: 99;
+  }
+
+  .tag { display:inline-block; background:#181825; border:1px solid #313244; color:#6c7086; font-size:10px; letter-spacing:1.5px; text-transform:uppercase; padding:2px 8px; border-radius:3px; }
+</style>
+</head>
+<body>
+
+<h1>phOS UI Preview</h1>
+
+<!-- ═══════════════════════════════════════════════════════
+     SCREEN 1 — Zig UI
+═══════════════════════════════════════════════════════ -->
+<div>
+  <div class="screen-label">
+    <span class="tag">Zig</span> &nbsp; compiled ELF app — native speed, typed, structured
+  </div>
+  <div class="screen">
+    <!-- taskbar -->
+    <div class="taskbar">
+      <span class="taskbar-logo">phOS</span>
+      <div class="taskbar-btn active">Dashboard</div>
+      <div class="taskbar-btn">Files</div>
+      <div class="taskbar-btn">Terminal</div>
+      <span class="taskbar-clock">14:32</span>
+    </div>
+
+    <div class="desktop">
+      <!-- main window -->
+      <div class="window" style="left:24px;top:16px;width:460px;">
+        <div class="window-title">
+          <span class="win-dot dot-red"></span>
+          <span class="win-dot dot-yel"></span>
+          <span class="win-dot dot-grn"></span>
+          Dashboard — hello_ui.zig
+        </div>
+        <div class="window-body">
+          <div class="zig-card">
+            <div class="zig-title">Welcome to phOS</div>
+            <div class="zig-sub">x86_64 bare metal · Zig UI framework v0.1</div>
+            <div class="zig-row">
+              <div class="zig-btn zig-btn-primary">Launch Shell</div>
+              <div class="zig-btn zig-btn-ghost">Settings</div>
+            </div>
+          </div>
+
+          <div class="zig-stat-row">
+            <div class="zig-stat">
+              <div class="zig-stat-val">256M</div>
+              <div class="zig-stat-lbl">Total RAM</div>
+            </div>
+            <div class="zig-stat">
+              <div class="zig-stat-val">3</div>
+              <div class="zig-stat-lbl">Processes</div>
+            </div>
+            <div class="zig-stat">
+              <div class="zig-stat-val">7</div>
+              <div class="zig-stat-lbl">initrd files</div>
+            </div>
+          </div>
+
+          <div class="zig-progress-wrap">
+            <div class="zig-progress-lbl"><span>Heap usage</span><span>18%</span></div>
+            <div class="zig-progress-bar"><div class="zig-progress-fill" style="width:18%"></div></div>
+          </div>
+          <div class="zig-progress-wrap" style="margin-top:8px">
+            <div class="zig-progress-lbl"><span>initrd used</span><span>63%</span></div>
+            <div class="zig-progress-bar"><div class="zig-progress-fill" style="width:63%"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- side panel: pseudo terminal -->
+      <div class="window" style="left:510px;top:16px;width:490px;height:336px;">
+        <div class="window-title">
+          <span class="win-dot dot-red"></span>
+          <span class="win-dot dot-yel"></span>
+          <span class="win-dot dot-grn"></span>
+          Terminal
+        </div>
+        <div class="window-body" style="padding:0;">
+          <div class="lua-panel" style="height:308px;border:none;border-radius:0;font-size:12px;">
+            <span style="color:#a6e3a1">phOS&gt;</span> <span style="color:#cdd6f4">ls</span><br>
+            <span style="color:#89b4fa">bin/</span>&nbsp;&nbsp;<span style="color:#89b4fa">etc/</span>&nbsp;&nbsp;<span style="color:#89b4fa">home/</span><br><br>
+            <span style="color:#a6e3a1">phOS&gt;</span> <span style="color:#cdd6f4">cat etc/motd</span><br>
+            <span style="color:#cdd6f4">Welcome to phOS [x86_64]</span><br><br>
+            <span style="color:#a6e3a1">phOS&gt;</span> <span style="color:#cdd6f4">exec hello.elf</span><br>
+            <span style="color:#f9e2af">[SCHED] spawning bin/hello.elf</span><br>
+            <span style="color:#cdd6f4">Hello from user space!</span><br>
+            <span style="color:#f38ba8">[SCHED] task exited (code 0)</span><br><br>
+            <span style="color:#a6e3a1">phOS&gt;</span> <span style="color:#cdd6f4">dashboard</span><br>
+            <span style="color:#cdd6f4">launching hello_ui.elf...</span><br><br>
+            <span style="color:#a6e3a1">phOS&gt;</span> <span style="color:#45475a">█</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cursor" style="left:370px;top:138px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     SCREEN 2 — Lua UI
+═══════════════════════════════════════════════════════ -->
+<div>
+  <div class="screen-label">
+    <span class="tag">Lua</span> &nbsp; interpreted scripts in initrd — hot-reload, declarative, no recompile
+  </div>
+  <div class="screen">
+    <div class="taskbar">
+      <span class="taskbar-logo">phOS</span>
+      <div class="taskbar-btn">Shell</div>
+      <div class="taskbar-btn active">Settings</div>
+      <div class="taskbar-btn active">Files</div>
+      <span class="taskbar-clock">14:33</span>
+    </div>
+
+    <div class="lua-desktop">
+
+      <!-- Settings dialog -->
+      <div class="lua-win" style="left:30px;top:20px;width:340px;">
+        <div class="lua-wintitle">
+          <span class="win-dot dot-red"></span>
+          <span class="win-dot dot-yel"></span>
+          <span class="win-dot dot-grn"></span>
+          Settings — ui/settings.lua
+        </div>
+        <div class="lua-body">
+          <div class="lua-label-h1">System Settings</div>
+          <div class="lua-label-p">Loaded from initrd/ui/settings.lua — edit and reload live</div>
+
+          <div class="lua-input-row">
+            <div class="lua-input-lbl">Hostname</div>
+            <input class="lua-input" value="phOS-box" readonly>
+          </div>
+          <div class="lua-input-row">
+            <div class="lua-input-lbl">Serial</div>
+            <input class="lua-input" value="COM1 115200" readonly>
+          </div>
+
+          <div class="lua-checkbox-row">
+            <div class="lua-checkbox">✓</div>
+            Show boot messages
+          </div>
+          <div class="lua-checkbox-row">
+            <div class="lua-checkbox" style="background:#313244;"></div>
+            Enable SMP (coming soon)
+          </div>
+
+          <div class="lua-btn-row">
+            <div class="lua-btn lua-btn-ok">Apply</div>
+            <div class="lua-btn lua-btn-cancel">Cancel</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- File browser window -->
+      <div class="lua-win" style="left:390px;top:20px;width:300px;">
+        <div class="lua-wintitle">
+          <span class="win-dot dot-red"></span>
+          <span class="win-dot dot-yel"></span>
+          <span class="win-dot dot-grn"></span>
+          Files — ui/filebrowser.lua
+        </div>
+        <div class="lua-body" style="padding:8px 0;">
+          <div style="padding:0 12px;font-size:11px;color:#45475a;margin-bottom:4px;">initrd:/</div>
+          <ul class="lua-list">
+            <li><span class="icon">📁</span>bin <span class="size">dir</span></li>
+            <li><span class="icon">📁</span>etc <span class="size">dir</span></li>
+            <li class="selected"><span class="icon">📁</span>home <span class="size">dir</span></li>
+          </ul>
+          <div style="height:1px;background:#313244;margin:6px 0;"></div>
+          <div style="padding:0 12px;font-size:11px;color:#45475a;margin-bottom:4px;">initrd:/home</div>
+          <ul class="lua-list">
+            <li><span class="icon">📄</span>hello.txt <span class="size">28 B</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Lua REPL / toast -->
+      <div class="lua-win" style="left:30px;top:242px;width:340px;">
+        <div class="lua-wintitle">
+          <span class="win-dot dot-red"></span>
+          <span class="win-dot dot-yel"></span>
+          <span class="win-dot dot-grn"></span>
+          Lua REPL
+        </div>
+        <div class="window-body" style="padding:0;">
+          <div class="lua-panel" style="border:none;border-radius:0;height:100px;">
+            <span style="color:#cba6f7">&gt;</span> <span style="color:#cdd6f4">ui.alert("hello from REPL")</span><br>
+            <span style="color:#a6e3a1">-- shown as toast</span><br>
+            <span style="color:#cba6f7">&gt;</span> <span style="color:#cdd6f4">fs.read("home/hello.txt")</span><br>
+            <span style="color:#f9e2af">"Hello from the phOS initrd!"</span><br>
+            <span style="color:#cba6f7">&gt;</span> <span style="color:#45475a">█</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="toast">
+        <div class="toast-title">✓ Settings applied</div>
+        <div class="toast-body">Changes saved to memory. Reboot to persist.</div>
+      </div>
+
+      <div class="cursor" style="left:185px;top:294px;"></div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

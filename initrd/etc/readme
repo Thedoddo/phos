@@ -1,0 +1,14 @@
+phOS — hobby x86_64 operating system
+
+Stack:
+  Bootloader   custom 2-stage MBR (NASM)
+  Kernel       C + C++20 / Clang --target=x86_64-elf
+  Linker       ld.lld
+  Memory       custom bitmap PMM + first-fit heap
+  Timer        8253 PIT @ 100 Hz
+  Keyboard     PS/2 scan-code-set-1 (US QWERTY)
+  Filesystem   initrd (RAM) + phFS (ATA disk)
+  Graphics     VBE 1280x720x32bpp
+  Desktop      C++ window manager with taskbar, launcher, settings, file mgr, notepad
+  Scripting    phVM — custom stack-based bytecode VM
+  User mode    ring-3 ELF64 processes, 40+ syscalls, musl compat
